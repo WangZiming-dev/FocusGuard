@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>端坐小管家 FocusGuard</title>
+  <link rel="stylesheet" href="./css/main.css">
+  <link rel="stylesheet" href="./css/pages.css">
+  <script type="importmap">
+    { "imports": { "@mediapipe/tasks-vision": "./vendor/vision_bundle.mjs" } }
+  </script>
+</head>
+<body>
+<div class="app">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">FG</div>
+      <div><div class="brand-name">端坐小管家</div><div class="brand-sub">FocusGuard · 本地版</div></div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-page="monitor">
+        <svg viewBox="0 0 24 24"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg><span>实时监控</span>
+      </button>
+      <button class="nav-item" data-page="training">
+        <svg viewBox="0 0 24 24"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg><span>训练管理</span>
+      </button>
+      <button class="nav-item" data-page="history">
+        <svg viewBox="0 0 24 24"><path d="M12 8v4l3 2M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg><span>历史记录</span>
+      </button>
+      <button class="nav-item" data-page="stats">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg><span>数据统计</span>
+      </button>
+      <button class="nav-item" data-page="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M2 12h3m14 0h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>设置</span>
+      </button>
+      <button class="nav-item" data-page="help">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.7-1.5 1.3-1.5 2.5M12 17h.01"/></svg><span>帮助</span>
+      </button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="privacy-badge"><span class="dot"></span> 数据只在本机</div>
+      <div class="version" id="version">v1.0.0</div>
+    </div>
+  </aside>
+
+  <!-- 主区域 -->
+  <main class="main">
+    <header class="topbar">
+      <div class="top-left">
+        <h1 id="pageTitle">实时监控</h1>
+        <span class="page-desc" id="pageDesc">摄像头本地检测，画面不上传</span>
+      </div>
+      <div class="top-right">
+        <div class="live-chip" id="liveChip"><span class="pulse"></span><span id="liveText">未开始监测</span></div>
+        <button class="icon-btn" id="openDataBtn" title="打开数据目录">
+          <svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>
+        </button>
+        <div class="win-btns">
+          <button class="win-btn" data-win="minimize" title="最小化">–</button>
+          <button class="win-btn" data-win="maximize" title="最大化">□</button>
+          <button class="win-btn close" data-win="close" title="关闭">×</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- ============ 实时监控 ============ -->
+      <section class="page active" id="page-monitor">
+        <div class="monitor-grid">
+          <div class="card camera-card">
+            <div class="card-head">
+              <h2>摄像头画面</h2>
+              <div class="head-actions">
+                <label class="toggle-inline"><input type="checkbox" id="mirrorChk" checked> 镜像</label>
+                <label class="toggle-inline"><input type="checkbox" id="landmarkChk"> 显示关键点</label>
+              </div>
+            </div>
+            <div class="video-wrap">
+              <video id="video" autoplay playsinline muted></video>
+              <canvas id="overlay"></canvas>
+              <div class="video-placeholder" id="videoPlaceholder">
+                <div class="cam-icon">📷</div>
+                <strong>摄像头未启动</strong>
+                <p>点击下方「开始监测」，允许摄像头权限即可</p>
+              </div>
+              <div class="cam-badge" id="camBadge">● 本地画面</div>
+            </div>
+            <div class="camera-actions">
+              <button class="btn primary" id="startBtn">▶ 开始监测</button>
+              <button class="btn" id="calibrateBtn" disabled>🎯 校准标准坐姿</button>
+              <button class="btn" id="captureBtn" disabled>📸 采集当前样本</button>
+              <select id="quickLabel" class="select small" title="采集标签">
+                <option value="normal">正常</option><option value="hunchback">驼背</option>
+                <option value="lean">前倾</option><option value="tilt">歪斜</option>
+                <option value="away">离席</option><option value="lookdown">低头</option>
+                <option value="offscreen">离屏</option><option value="distracted">开小差</option>
+              </select>
+            </div>
+            <div class="tip-line" id="monitorTip">提示：先坐端正，点击「校准标准坐姿」建立你自己的基准，识别会更准。</div>
+          </div>
+
+          <div class="monitor-side">
+            <div class="card status-card">
+              <div class="card-head"><h2>当前状态</h2><span class="muted" id="fpsText">-- FPS</span></div>
+              <div class="status-hero" id="statusHero">
+                <div class="status-icon" id="statusIcon">✓</div>
+                <div><div class="status-label" id="statusLabel">等待开始</div><div class="status-sub" id="statusSub">开启监测后实时判定</div></div>
+              </div>
+              <div class="confidence-row"><span>置信度</span><div class="bar"><div id="confBar" style="width:0%"></div></div><span id="confText">0%</span></div>
+              <div class="metric-grid">
+                <div class="metric"><span>今日专注度</span><strong id="mFocus">--</strong></div>
+                <div class="metric"><span>今日提醒</span><strong id="mAlerts">0</strong></div>
+                <div class="metric"><span>本次时长</span><strong id="mDuration">0 分</strong></div>
+                <div class="metric"><span>连续良好</span><strong id="mStreak">0 分</strong></div>
+              </div>
+            </div>
+
+            <div class="card signal-card">
+              <div class="card-head"><h2>姿态信号</h2><span class="muted">相对你的基准</span></div>
+              <div id="signalList" class="signal-list"></div>
+            </div>
+
+            <div class="card log-card">
+              <div class="card-head"><h2>最近提醒</h2><button class="link-btn" data-page="history">查看全部 →</button></div>
+              <div id="recentLog" class="recent-log"><div class="empty-mini">暂无记录</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 训练管理 ============ -->
+      <section class="page" id="page-training">
+        <div class="train-layout">
+          <div class="train-left">
+            <div class="card">
+              <div class="card-head"><h2>1 · 采集样本</h2><span class="muted">先开启监测，再采集当前画面</span></div>
+              <div class="label-chips" id="labelChips"></div>
+              <div class="capture-row">
+                <button class="btn primary" id="captureOne" disabled>采集 1 张</button>
+                <button class="btn" id="captureMany" disabled>连续采集 10 张</button>
+                <span class="muted" id="captureHint">需要摄像头正在运行</span>
+              </div>
+              <div class="progress-line"><div id="captureProgress"></div></div>
+              <div class="hint-box">同一姿态采集 15～30 张，稍微变换角度和距离。数据只写在本机 <code>dataset/</code> 目录。</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>2 · 标注数据</h2>
+                <div class="head-actions">
+                  <select id="batchLabel" class="select small"></select>
+                  <button class="btn tiny" id="batchRelabel">批量改标签</button>
+                  <button class="btn tiny danger" id="deleteSelected">删除选中</button>
+                </div>
+              </div>
+              <div class="gallery" id="gallery"></div>
+              <div class="gallery-foot"><span id="datasetCount" class="muted">0 张样本</span><button class="link-btn danger" id="clearDataset">清空数据集</button></div>
+            </div>
+          </div>
+
+          <div class="train-right">
+            <div class="card">
+              <div class="card-head"><h2>3 · 本地训练</h2><span class="muted">不联网 · 不上传</span></div>
+              <div class="field"><label>模型名称</label><input id="modelName" class="input" value="我的坐姿模型" maxlength="30"></div>
+              <div class="field-row">
+                <div class="field"><label>训练轮数</label><input id="epochs" class="input" type="number" value="120" min="10" max="1000"></div>
+                <div class="field"><label>学习率</label><input id="lr" class="input" type="number" value="0.02" step="0.005" min="0.001" max="0.5"></div>
+              </div>
+              <div class="field-row">
+                <div class="field"><label>隐藏神经元</label><input id="hidden" class="input" type="number" value="24" min="8" max="64"></div>
+                <div class="field"><label>测试集比例</label><input id="testRatio" class="input" type="number" value="0.2" step="0.1" min="0.1" max="0.5"></div>
+              </div>
+              <button class="btn primary wide" id="trainBtn">开始训练</button>
+              <div class="progress-line big"><div id="trainProgress"></div></div>
+              <div class="train-result" id="trainResult"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h2>4 · 模型管理</h2><span class="muted" id="modelCount">0 个模型</span></div>
+              <div id="modelList" class="model-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 历史记录 ============ -->
+      <section class="page" id="page-history">
+        <div class="card full-card">
+          <div class="card-head">
+            <h2>提醒历史</h2>
+            <div class="head-actions">
+              <select id="historyFilter" class="select small"><option value="all">全部状态</option></select>
+              <select id="historyDays" class="select small"><option value="7">最近 7 天</option><option value="30">最近 30 天</option><option value="0">全部</option></select>
+              <button class="btn tiny" id="exportCsv">导出 CSV</button>
+              <button class="btn tiny danger" id="clearHistory">清空</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table" id="historyTable">
+              <thead><tr><th>时间</th><th>状态</th><th>持续</th><th>严重度</th><th>抓拍</th><th>备注</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="table-foot"><span id="historySummary" class="muted"></span><div class="pager"><button class="btn tiny" id="prevPage">上一页</button><span id="pageInfo">1/1</span><button class="btn tiny" id="nextPage">下一页</button></div></div>
+        </div>
+      </section>
+
+      <!-- ============ 数据统计 ============ -->
+      <section class="page" id="page-stats">
+        <div class="stat-cards">
+          <div class="stat-card"><span>今日专注度</span><strong id="sFocus">--</strong><small>良好时长占比</small></div>
+          <div class="stat-card"><span>今日提醒</span><strong id="sAlerts">0</strong><small>次异常提醒</small></div>
+          <div class="stat-card"><span>最长连续专注</span><strong id="sStreak">0 分</strong><small>今日最佳</small></div>
+          <div class="stat-card"><span>近 7 天平均</span><strong id="sWeek">--</strong><small>专注度均值</small></div>
+        </div>
+        <div class="chart-grid">
+          <div class="card"><div class="card-head"><h2>今日各时段异常</h2><span class="muted">按小时</span></div><canvas id="hourChart" height="220"></canvas></div>
+          <div class="card"><div class="card-head"><h2>异常类型分布</h2><span class="muted">今日</span></div><canvas id="typeChart" height="220"></canvas></div>
+          <div class="card wide"><div class="card-head"><h2>近 7 天专注度趋势</h2><span class="muted">百分比</span></div><canvas id="weekChart" height="200"></canvas></div>
+        </div>
+      </section>
+
+      <!-- ============ 设置 ============ -->
+      <section class="page" id="page-settings">
+        <div class="settings-grid">
+          <div class="card">
+            <div class="card-head"><h2>检测阈值</h2><span class="muted">数值越小越敏感</span></div>
+            <div id="thresholdFields"></div>
+            <button class="btn wide" id="resetThresholds">恢复默认阈值</button>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>提醒方式</h2><span class="muted">可多选</span></div>
+            <label class="check-row"><input type="checkbox" data-alert="popup"><span><strong>桌面弹窗</strong><small>右下角弹出提醒卡片</small></span></label>
+            <label class="check-row"><input type="checkbox" data-alert="sound"><span><strong>提示音</strong><small>本地合成，无需音频文件</small></span></label>
+            <label class="check-row"><input type="checkbox" data-alert="notification"><span><strong>系统通知</strong><small>macOS / Windows 通知中心</small></span></label>
+            <div class="field"><label>提示音样式</label><select id="soundType" class="select"><option value="chime">清脆铃声</option><option value="beep">短促提示</option><option value="soft">柔和双音</option></select></div>
+            <div class="field-row">
+              <div class="field"><label>同类提醒冷却（秒）</label><input id="cooldown" class="input" type="number" min="0" max="600"></div>
+              <div class="field"><label>每小时最多提醒</label><input id="maxPerHour" class="input" type="number" min="1" max="200"></div>
+            </div>
+            <div class="field"><label>稍后提醒（分钟）</label><input id="snooze" class="input" type="number" min="1" max="60"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>摄像头与检测</h2></div>
+            <div class="field"><label>摄像头设备</label><select id="cameraSelect" class="select"><option value="">默认摄像头</option></select></div>
+            <div class="field-row">
+              <div class="field"><label>分辨率</label><select id="resolution" class="select"><option value="640x480">640 × 480</option><option value="1280x720">1280 × 720</option></select></div>
+              <div class="field"><label>检测帧率</label><input id="fps" class="input" type="number" min="5" max="30"></div>
+            </div>
+            <label class="check-row"><input type="checkbox" id="mirrorSetting"><span><strong>画面镜像</strong><small>像照镜子一样</small></span></label>
+            <label class="check-row"><input type="checkbox" id="showLandmarks"><span><strong>显示关键点</strong><small>调试时查看识别点位</small></span></label>
+            <div class="field"><label>判定稳定帧数</label><input id="minFrames" class="input" type="number" min="1" max="20"><small class="hint">连续多少帧异常才判定，可防误报</small></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>模型与数据</h2></div>
+            <div class="field"><label>当前模型</label><select id="activeModel" class="select"><option value="rule">内置规则引擎（开箱即用）</option></select></div>
+            <label class="check-row"><input type="checkbox" id="autoStart"><span><strong>开机自动启动</strong><small>登录系统后后台运行</small></span></label>
+            <label class="check-row"><input type="checkbox" id="closeToTray"><span><strong>关闭时最小化到托盘</strong><small>不退出，继续监测</small></span></label>
+            <div class="field"><label>记录保留天数</label><input id="retention" class="input" type="number" min="1" max="365"></div>
+            <div class="btn-row">
+              <button class="btn" id="openDataDir">打开数据目录</button>
+              <button class="btn danger" id="resetAll">恢复全部默认</button>
+            </div>
+            <div class="hint-box">应用运行时不发起任何网络请求。人脸/姿态模型、训练图片、模型文件全部保存在本机用户数据目录。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 帮助 ============ -->
+      <section class="page" id="page-help">
+        <div class="help-wrap">
+          <div class="card help-hero">
+            <div class="hero-icon">🪑</div>
+            <div><h2>端坐小管家 FocusGuard</h2><p>一个完全跑在你电脑上的坐姿与专注小助手。摄像头画面从不出本机，所有训练数据也只存在硬盘里。</p></div>
+          </div>
+          <div class="help-grid">
+            <div class="card"><div class="card-head"><h2>快速上手</h2></div>
+              <ol class="steps">
+                <li><b>允许摄像头权限</b> —— 首次点「开始监测」时系统弹窗，点允许。</li>
+                <li><b>校准基准</b> —— 坐端正、看着屏幕，点「校准标准坐姿」，等 3 秒倒计时完成。</li>
+                <li><b>开始监测</b> —— 侧边栏所有页面可继续操作，监测不中断。</li>
+                <li><b>自定义提醒</b> —— 在「设置」里调阈值、冷却时间和提醒方式。</li>
+              </ol>
+            </div>
+            <div class="card"><div class="card-head"><h2>它能识别什么</h2></div>
+              <div class="state-help" id="stateHelp"></div>
+            </div>
+            <div class="card"><div class="card-head"><h2>训练自己的模型</h2></div>
+              <ol class="steps">
+                <li>在「实时监控」开启摄像头，切到「训练管理」。</li>
+                <li>选好姿态标签，摆出对应动作，点「采集」；每种 15～30 张。</li>
+                <li>在样本墙里检查、改标签、删掉拍糊的图。</li>
+                <li>设置轮数，点「开始训练」，看测试集准确率。</li>
+                <li>在模型列表点「启用」，监测就改用你训练的模型。</li>
+              </ol>
+              <div class="hint-box">内置规则引擎零配置即可用；自己训练的模型更贴合你的坐姿和摄像头角度。</div>
+            </div>
+            <div class="card"><div class="card-head"><h2>隐私与常见问题</h2></div>
+              <div class="qa">
+                <div><b>会联网吗？</b><p>不会。应用运行时零网络请求；模型资源只在安装时下载一次到本机。</p></div>
+                <div><b>图片存在哪？</b><p>用户数据目录下的 dataset/images 与 snapshots 文件夹，可随时在设置里打开。</p></div>
+                <div><b>识别不准？</b><p>重新校准坐姿，保证脸部在画面中央、光线充足；或在训练管理采集样本训练专属模型。</p></div>
+                <div><b>摄像头被占用？</b><p>关闭其他视频软件（会议、录屏），再重启监测。</p></div>
+              </div>
+            </div>
+          </div>
+          <div class="card about-card"><span>端坐小管家 FocusGuard v1.0.0 · 纯本地 Electron 应用 · 用 📷 + MediaPipe Landmarker + 本地 MLP 训练</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- 全局提示 -->
+<div class="toast-stack" id="toastStack"></div>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

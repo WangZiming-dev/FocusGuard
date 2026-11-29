@@ -1,0 +1,100 @@
+{
+  "name": "focusguard",
+  "productName": "端坐小管家 FocusGuard",
+  "version": "1.0.0",
+  "description": "纯本地运行的坐姿与专注状态监测桌面应用：实时检测、提醒、本地训练与模型管理",
+  "main": "src/main/index.js",
+  "author": "小码同学 💻",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WangZiming-dev/FocusGuard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/WangZiming-dev/FocusGuard/issues"
+  },
+  "homepage": "https://github.com/WangZiming-dev/FocusGuard#readme",
+  "keywords": [
+    "electron",
+    "posture",
+    "focus",
+    "health",
+    "mediapipe",
+    "desktop-app",
+    "offline",
+    "mlp"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "setup:assets": "node scripts/setup-assets.js",
+    "postinstall": "node scripts/setup-assets.js",
+    "check": "node scripts/check.js",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.22",
+    "electron-store": "^8.2.0"
+  },
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.focusguard.local",
+    "productName": "端坐小管家 FocusGuard",
+    "copyright": "Copyright © 2026 FocusGuard",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/models",
+        "to": "fg-assets/models"
+      },
+      {
+        "from": "assets/wasm",
+        "to": "fg-assets/wasm"
+      }
+    ],
+    "asar": true,
+    "mac": {
+      "category": "public.app-category.education",
+      "icon": "build/icon.icns",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        "AppImage"
+      ],
+      "category": "Education"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
