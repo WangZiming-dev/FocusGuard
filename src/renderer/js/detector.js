@@ -326,14 +326,16 @@ export class PostureDetector {
   }
 
   async _loop() {
-    let ts = 0;
+    // MediaPipe VIDEO 模式要求时间戳严格递增。landmarker 实例在 stop/start 之间复用，
+    // 所以时间戳必须存在实例上持续累加，不能是每次 _loop 都从 0 开始的局部变量，
+    // 否则重启监测后会收到 "Packet timestamp mismatch ... received 1000"。
     while (this.running) {
       const t0 = performance.now();
       if (this.video.readyState >= 2 && this.face && this.pose) {
-        ts += 1;
+        this._lastTs += 1;
         try {
-          const faceRes = this.face.detectForVideo(this.video, ts);
-          const poseRes = this.pose.detectForVideo(this.video, ts);
+          const faceRes = this.face.detectForVideo(this.video, this._lastTs);
+          const poseRes = this.pose.detectForVideo(this.video, this._lastTs);
           const f = this._extract(faceRes, poseRes);
           this.lastFeatures = f;
           this.lastVector = toVector(f, this.baseline);
