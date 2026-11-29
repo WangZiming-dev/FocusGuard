@@ -1,0 +1,29 @@
+# 依赖
+node_modules/
+
+# 构建产物（release 时另行上传，不进源码仓库）
+dist/
+*.dmg
+*.exe
+*.AppImage
+*.blockmap
+electron.zip
+
+# 本地运行数据与测试目录
+.local-test/
+*.log
+
+# 图标构建中间产物（源文件在 build/icon-source/，用 scripts/make-icons.py 重建）
+build/icon.iconset/
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 备份文件
+*.bak
+*.bak-*
+*~
