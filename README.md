@@ -145,9 +145,6 @@ snapshots/        # 异常抓拍
 
 ```bash
 npm run dist        # 全平台
-npm run dist:mac    # macOS dmg + zip
-npm run dist:win    # Windows nsis + zip
-npm run dist:linux  # Linux AppImage
 ```
 
 图标改完重新生成：`python3 scripts/make-icons.py`（需要 Pillow，macOS 还需要 `iconutil`）。
