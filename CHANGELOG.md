@@ -2,6 +2,12 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.1] - 2026-11-29
+
+### 修复
+
+- 修复停止后重新开始监测时 MediaPipe 报 `Packet timestamp mismatch on a calculator receiving from stream "norm_rect"` 的问题。原因是检测循环用了每次重置的局部时间戳，与复用的 landmarker 实例内部时间戳冲突；改为实例级递增时间戳。
+
 ## [1.0.0] - 2026-11-29
 
 第一个可用版本 🎉
