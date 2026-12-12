@@ -40,7 +40,7 @@ async function renderGallery() {
       <button class="del" title="删除">×</button>
       <img data-src="${s.id}" alt="">
       <div class="meta"><select class="relabel">${labelOptions(s.label)}</select></div>
-      <span style="position:absolute;right:5px;bottom:31px;background:${info.color};color:#fff;font-size:9px;padding:1px 5px;border-radius:4px">${info.label}</span>
+      <span class="tag" style="background:${info.color}">${info.label}</span>
     </div>`;
   }).join('');
   $('#datasetCount').textContent = `${samples.length} 张样本`;
@@ -73,13 +73,13 @@ async function renderModels() {
   const list = $('#modelList');
   const ruleItem = `<div class="model-item ${active === 'rule' ? 'active' : ''}" data-id="rule">
     <div class="info"><b>内置规则引擎</b><small>开箱即用 · 阈值可配置</small></div>
-    ${active === 'rule' ? '<span class="acc">使用中</span>' : '<button class="btn tiny use">启用</button>'}
+    ${active === 'rule' ? '<span class="using">使用中</span>' : '<button class="btn tiny use">启用</button>'}
   </div>`;
   const items = models.map((m) => `<div class="model-item ${active === m.id ? 'active' : ''}" data-id="${m.id}">
     <div class="info"><b>${escapeHtml(m.name)}</b><small>${fmtTime(m.createdAt)} · ${m.sampleCount} 张样本</small></div>
     <span class="acc">${Math.round(m.accuracy * 100)}%</span>
-    ${active === m.id ? '<span class="acc">使用中</span>' : '<button class="btn tiny use">启用</button>'}
-    <button class="btn tiny danger del">删</button>
+    ${active === m.id ? '<span class="using">使用中</span>' : '<button class="btn tiny use">启用</button>'}
+    <button class="btn tiny danger del">删除</button>
   </div>`).join('');
   list.innerHTML = ruleItem + items;
   $$('.model-item .use').forEach((b) => b.addEventListener('click', async () => {
@@ -102,11 +102,6 @@ async function renderModels() {
     renderModels();
     toast('模型已删除', 'ok');
   }));
-
-  const select = $('#activeModel');
-  const current = select.value;
-  select.innerHTML = '<option value="rule">内置规则引擎（开箱即用）</option>' + models.map((m) => `<option value="${m.id}">${escapeHtml(m.name)} · ${Math.round(m.accuracy * 100)}%</option>`).join('');
-  select.value = models.some((m) => m.id === current) || current === 'rule' ? current : 'rule';
 }
 
 async function refresh() {
@@ -215,14 +210,13 @@ export function createTrainingPage(ctx) {
         toast('数据集已清空');
       });
       $('#trainBtn').addEventListener('click', doTrain);
-      $('#activeModel').addEventListener('change', async (e) => {
-        await api.setSettings({ model: { active: e.target.value } });
-        appState.settings.model.active = e.target.value;
-        appState.detector.updateSettings(appState.settings);
-        await appState.detector.loadActiveModel();
-        toast('模型已切换', 'ok');
-      });
     },
-    onShow: refresh
+    async onShow() {
+      const running = !!appState.detector?.running;
+      $('#captureOne').disabled = !running;
+      $('#captureMany').disabled = !running;
+      $('#captureHint').textContent = running ? '采集当前画面' : '需要摄像头正在运行';
+      await refresh();
+    }
   };
 }

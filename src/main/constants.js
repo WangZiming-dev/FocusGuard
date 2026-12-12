@@ -1,13 +1,13 @@
-/** 全局常量：状态定义、默认设置、事件文案 */
+/** 全局常量：状态定义、默认设置 */
 const STATES = {
-  normal: { label: '姿态良好', color: '#16a34a', icon: '✓', desc: '坐姿端正、视线在屏幕上' },
-  hunchback: { label: '驼背', color: '#dc2626', icon: '⌒', desc: '背部弯曲，头部明显低于基准' },
-  lean: { label: '前倾', color: '#ea580c', icon: '➤', desc: '身体过度靠近屏幕' },
-  tilt: { label: '歪斜', color: '#d97706', icon: '◇', desc: '头部或肩膀明显倾斜' },
-  away: { label: '离席', color: '#7c3aed', icon: '⤴', desc: '摄像头前检测不到人' },
-  lookdown: { label: '低头', color: '#db2777', icon: '↓', desc: '长时间低头看桌面或手机' },
-  offscreen: { label: '离屏', color: '#2563eb', icon: '↗', desc: '头部偏离屏幕中心区域' },
-  distracted: { label: '开小差', color: '#0891b2', icon: '◌', desc: '长时间视线偏离屏幕' }
+  normal: { label: '姿态良好', color: '#0E7C5A', desc: '坐姿端正、视线在屏幕上' },
+  hunchback: { label: '驼背', color: '#B3261E', desc: '背部弯曲，头部明显低于基准' },
+  lean: { label: '前倾', color: '#C2410C', desc: '身体过度靠近屏幕' },
+  tilt: { label: '歪斜', color: '#A16207', desc: '头部或肩膀明显倾斜' },
+  away: { label: '离席', color: '#5B6B7A', desc: '摄像头前检测不到人' },
+  lookdown: { label: '低头', color: '#8B3A62', desc: '长时间低头看桌面或手机' },
+  offscreen: { label: '离屏', color: '#1F5FA8', desc: '头部偏离屏幕中心区域' },
+  distracted: { label: '开小差', color: '#0E7490', desc: '长时间视线偏离屏幕' }
 };
 
 const CLASS_LIST = ['normal', 'hunchback', 'lean', 'tilt', 'away', 'lookdown', 'offscreen', 'distracted'];
@@ -20,6 +20,9 @@ const DEFAULT_SETTINGS = {
     autoStart: false,
     maxRecords: 3000
   },
+  appearance: {
+    theme: 'system' // system | light | dark
+  },
   camera: {
     deviceId: '',
     width: 640,
@@ -27,6 +30,9 @@ const DEFAULT_SETTINGS = {
     fps: 15,
     mirror: true,
     showLandmarks: false
+  },
+  privacy: {
+    blurPreview: false
   },
   detection: {
     minFrames: 5,
@@ -49,6 +55,19 @@ const DEFAULT_SETTINGS = {
     maxPerHour: 20,
     snoozeMinutes: 5,
     soundType: 'chime'
+  },
+  focus: {
+    minutes: 25,
+    autoBreak: true,
+    breakMinutes: 5
+  },
+  breakReminder: {
+    enabled: true,
+    everyMinutes: 20,
+    lookSeconds: 20
+  },
+  goals: {
+    focusRatio: 80
   },
   model: {
     active: 'rule'

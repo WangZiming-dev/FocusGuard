@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 const call = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('api', {
+  platform: process.platform,
+
   getSettings: () => call('app:settings'),
   setSettings: (patch) => call('app:setSettings', patch),
   resetSettings: () => call('app:resetSettings'),
@@ -12,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   openPath: (p) => call('app:openPath', p),
   version: () => call('app:version'),
   assetPath: (name) => call('app:assetUrl', name),
+  trayStatus: (text) => call('app:trayStatus', text),
 
   cameraStatus: () => call('system:cameraStatus'),
   requestCamera: () => call('system:requestCamera'),
@@ -37,8 +40,8 @@ contextBridge.exposeInMainWorld('api', {
   snapshotUrl: (rel) => call('record:snapshotUrl', rel),
   exportCsv: () => call('record:export'),
 
-  popup: (state, message) => call('alert:popup', state, message),
-  notification: (state, message) => call('alert:notification', state, message),
+  popup: (state, message, opts) => call('alert:popup', state, message, opts),
+  notification: (state, message, opts) => call('alert:notification', state, message, opts),
 
   windowControl: (action) => ipcRenderer.send('window:control', action)
 });

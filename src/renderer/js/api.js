@@ -8,6 +8,8 @@ async function call(name, ...args) {
 }
 
 export const api = {
+  platform: raw.platform,
+
   settings: () => call('getSettings'),
   setSettings: (patch) => call('setSettings', patch),
   resetSettings: () => call('resetSettings'),
@@ -16,6 +18,8 @@ export const api = {
   openPath: (p) => call('openPath', p),
   version: () => call('version'),
   assetPath: (n) => call('assetPath', n),
+  trayStatus: (t) => call('trayStatus', t),
+
   cameraStatus: () => call('cameraStatus'),
   requestCamera: () => call('requestCamera'),
   autoStart: (v) => call('autoStart', v),
@@ -40,7 +44,7 @@ export const api = {
   snapshotUrl: (r) => call('snapshotUrl', r),
   exportCsv: () => call('exportCsv'),
 
-  popup: (s, m) => call('popup', s, m),
-  notification: (s, m) => call('notification', s, m),
+  popup: (s, m, o) => call('popup', s, m, o),
+  notification: (s, m, o) => call('notification', s, m, o),
   windowControl: (a) => raw.windowControl(a)
 };

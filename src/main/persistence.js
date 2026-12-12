@@ -41,8 +41,22 @@ function uid(prefix) {
 }
 
 /* ---------- 设置 ---------- */
+/** 用默认值深合并已存设置：老版本升级后新增的字段也能拿到默认值 */
+function mergeDefaults(defaults, stored) {
+  const out = Array.isArray(defaults) ? [] : { ...defaults };
+  for (const [k, v] of Object.entries(stored || {})) {
+    const d = defaults ? defaults[k] : undefined;
+    if (v && typeof v === 'object' && !Array.isArray(v) && d && typeof d === 'object' && !Array.isArray(d)) {
+      out[k] = mergeDefaults(d, v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 function getSettings() {
-  return JSON.parse(JSON.stringify(store.store));
+  return mergeDefaults(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), store.store);
 }
 
 function deepMerge(target, patch) {

@@ -1,17 +1,24 @@
-/** 实时监控页 */
-import { $, $$, toast, sleep } from '../utils.js';
+/** 实时监控页：画面、状态、信号、时间线、专注计时 */
+import { $, $$, toast, sleep, fmtClock } from '../utils.js';
 import { api } from '../api.js';
 import { STATES, SIGNAL_DEFS } from '../constants.js';
 import { appState, focusRatio, elapsedSeconds, tickStats } from '../state.js';
+import { icon } from '../icons.js';
 
+const RING_C = 2 * Math.PI * 52;
 let lastUi = 0;
 let lastState = '';
+let lastTimeline = 0;
+
+function btnHtml(iconName, text) {
+  return `${icon(iconName)}<span class="btn-text">${text}</span>`;
+}
 
 function setStatus(state, confidence) {
   const info = STATES[state] || STATES.normal;
-  $('#statusIcon').textContent = info.icon;
-  $('#statusIcon').style.background = info.color + '1a';
-  $('#statusIcon').style.color = info.color;
+  const dot = $('#statusDot');
+  dot.style.background = info.color;
+  dot.style.boxShadow = `0 0 0 4px ${info.color}26`;
   $('#statusLabel').textContent = info.label;
   $('#statusSub').textContent = info.desc;
   $('#confBar').style.width = Math.round(confidence * 100) + '%';
@@ -35,7 +42,7 @@ function renderSignals(frame) {
       : d.key === 'pitchDelta' ? (f.pitch - b.pitch)
       : (f.yaw - b.yaw);
     const pct = Math.min(100, Math.abs(raw * (d.key === 'rollDelta' ? 1 : 100)) / (d.key === 'rollDelta' ? 0.26 : 0.3) * 100);
-    const color = pct > 78 ? '#ef4444' : pct > 45 ? '#f59e0b' : '#22c55e';
+    const color = pct > 78 ? 'var(--bad)' : pct > 45 ? 'var(--warn)' : 'var(--ink)';
     const shown = d.key === 'rollDelta' ? (raw * 180 / Math.PI).toFixed(1) + '°' : (raw * 100).toFixed(0) + '%';
     return `<div class="signal"><span class="name">${d.name}</span><span class="bar"><i style="width:${pct.toFixed(0)}%;background:${color}"></i></span><span class="val">${shown}</span></div>`;
   }).join('');
@@ -50,14 +57,78 @@ function refreshMetrics() {
   $('#mStreak').textContent = Math.floor((s.maxStreak / Math.max(1, s.frames || 1)) * elapsedSeconds() / 60) + ' 分';
 }
 
-async function refreshRecent() {
+function refreshRecent() {
   const list = appState.records.slice(0, 5);
   $('#recentLog').innerHTML = list.length
     ? list.map((r) => {
       const info = STATES[r.state] || STATES.distracted;
-      return `<div class="log-item"><span class="tag" style="background:${info.color}">${info.label}</span><span>持续 ${r.duration || 0} 秒</span><span class="time">${new Date(r.startedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}</span></div>`;
+      return `<div class="log-item"><span class="dot" style="background:${info.color}"></span><span>${info.label}</span><span class="muted">持续 ${r.duration || 0} 秒</span><span class="time">${fmtClock(r.startedAt)}</span></div>`;
     }).join('')
     : '<div class="empty-mini">暂无记录</div>';
+}
+
+function renderTimeline() {
+  const box = $('#timeline');
+  const legend = $('#timelineLegend');
+  const now = Date.now();
+  const dayStart = new Date();
+  dayStart.setHours(0, 0, 0, 0);
+  const today = appState.records.filter((r) => r.startedAt >= dayStart.getTime());
+
+  if (!today.length) {
+    box.innerHTML = '<div class="timeline-empty">今天还没有提醒记录</div>';
+    legend.innerHTML = '';
+    $('#timelineRange').textContent = '—';
+    return;
+  }
+
+  const first = Math.min(...today.map((r) => r.startedAt));
+  const from = Math.min(first, now - 15 * 60000);
+  const span = Math.max(60000, now - from);
+
+  box.innerHTML = today.map((r) => {
+    const start = r.startedAt;
+    const end = r.endedAt || now;
+    const left = Math.max(0, ((start - from) / span) * 100);
+    const width = Math.max(0.5, ((end - start) / span) * 100);
+    const color = STATES[r.state]?.color || '#8A9099';
+    return `<i class="timeline-seg" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%;background:${color}" title="${STATES[r.state]?.label || ''}"></i>`;
+  }).join('');
+
+  $('#timelineRange').textContent = `${fmtClock(from)} – ${fmtClock(now)}`;
+
+  const counts = {};
+  today.forEach((r) => { counts[r.state] = (counts[r.state] || 0) + 1; });
+  legend.innerHTML = Object.keys(counts)
+    .sort((a, b) => counts[b] - counts[a])
+    .map((k) => `<span class="legend-item"><i style="background:${STATES[k]?.color || '#8A9099'}"></i>${STATES[k]?.label || k} ${counts[k]}</span>`)
+    .join('');
+}
+
+function renderFocus(snap) {
+  if (!snap) return;
+  const ring = $('#focusRing');
+  ring.style.strokeDasharray = String(RING_C);
+  ring.style.strokeDashoffset = String(RING_C * (1 - snap.progress));
+
+  const sec = Math.ceil(snap.remainingMs / 1000);
+  $('#focusTime').textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  $('#focusTarget').textContent = snap.running ? (snap.paused ? '已暂停' : '专注中') : `${snap.targetMinutes} 分钟`;
+  $('#focusDone').textContent = `今天 ${snap.doneToday} 次 · ${snap.minutesToday} 分钟`;
+
+  const startBtn = $('#focusStartBtn');
+  const label = !snap.running ? '开始专注' : snap.paused ? '继续' : '暂停';
+  const ic = !snap.running || snap.paused ? 'play' : 'pause';
+  startBtn.innerHTML = btnHtml(ic, label);
+
+  $$('#focusPresets .seg-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.min) === snap.targetMinutes));
+
+  if (snap.breakEnabled && snap.nextBreakMs) {
+    const s = Math.ceil(snap.nextBreakMs / 1000);
+    $('#focusBreak').textContent = `护眼提醒 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} 后`;
+  } else {
+    $('#focusBreak').textContent = '开始监测后启用护眼提醒';
+  }
 }
 
 export function createMonitorPage() {
@@ -66,9 +137,12 @@ export function createMonitorPage() {
   function bind() {
     $('#mirrorChk').checked = !!appState.settings.camera.mirror;
     $('#landmarkChk').checked = !!appState.settings.camera.showLandmarks;
+    $('#blurChk').checked = !!appState.settings.privacy?.blurPreview;
+
     $('#startBtn').addEventListener('click', toggleMonitor);
     $('#calibrateBtn').addEventListener('click', doCalibrate);
     $('#captureBtn').addEventListener('click', doCapture);
+
     $('#mirrorChk').addEventListener('change', (e) => {
       appState.settings.camera.mirror = e.target.checked;
       applyMirror();
@@ -79,12 +153,44 @@ export function createMonitorPage() {
       d.updateSettings(appState.settings);
       api.setSettings({ camera: { showLandmarks: e.target.checked } }).catch(() => {});
     });
+    $('#blurChk').addEventListener('change', (e) => {
+      if (!appState.settings.privacy) appState.settings.privacy = {};
+      appState.settings.privacy.blurPreview = e.target.checked;
+      applyBlur();
+      api.setSettings({ privacy: { blurPreview: e.target.checked } }).catch(() => {});
+    });
+
+    $$('#focusPresets .seg-btn').forEach((btn) => btn.addEventListener('click', () => {
+      const min = Number(btn.dataset.min);
+      appState.focus.setTarget(min);
+      api.setSettings({ focus: { minutes: min } }).catch(() => {});
+      if (appState.settings.focus) appState.settings.focus.minutes = min;
+    }));
+    $('#focusStartBtn').addEventListener('click', () => appState.focus.toggle());
+    $('#focusResetBtn').addEventListener('click', () => appState.focus.reset());
+
     applyMirror();
+    applyBlur();
     refreshRecent();
+    renderTimeline();
+    renderSignals({ features: appState.detector.lastFeatures });
+    window.addEventListener('focusguard:settings', syncToggles);
+  }
+
+  function syncToggles() {
+    $('#mirrorChk').checked = !!appState.settings.camera.mirror;
+    $('#landmarkChk').checked = !!appState.settings.camera.showLandmarks;
+    $('#blurChk').checked = !!appState.settings.privacy?.blurPreview;
+    applyMirror();
+    applyBlur();
   }
 
   function applyMirror() {
     $('#video').classList.toggle('unmirrored', !appState.settings.camera.mirror);
+  }
+
+  function applyBlur() {
+    $('#videoWrap').classList.toggle('blurred', !!appState.settings.privacy?.blurPreview);
   }
 
   async function toggleMonitor() {
@@ -93,10 +199,11 @@ export function createMonitorPage() {
       d.stop();
       appState.running = false;
       await appState.alerts.reset();
-      btn.textContent = '▶ 开始监测';
+      appState.focus.setActive(false);
+      btn.innerHTML = btnHtml('play', '开始监测');
       btn.classList.add('primary');
       $('#liveChip').classList.remove('on');
-      $('#liveText').textContent = '未开始监测';
+      $('#liveText').textContent = '未开始';
       $('#videoPlaceholder').style.display = 'flex';
       $('#camBadge').style.display = 'none';
       $('#calibrateBtn').disabled = true;
@@ -104,11 +211,12 @@ export function createMonitorPage() {
       setStatus('normal', 0);
       $('#statusLabel').textContent = '已停止';
       $('#statusSub').textContent = '开启监测后实时判定';
+      api.trayStatus('').catch(() => {});
       toast('监测已停止');
       return;
     }
     btn.disabled = true;
-    btn.textContent = '加载中…';
+    btn.innerHTML = btnHtml('refresh', '加载中…');
     try {
       const status = await api.cameraStatus();
       if (status === 'denied') {
@@ -117,17 +225,22 @@ export function createMonitorPage() {
       }
       await d.start();
       appState.running = true;
-      btn.textContent = '■ 停止监测';
+      appState.focus.setActive(true);
+      btn.innerHTML = btnHtml('stop', '停止监测');
       btn.classList.remove('primary');
       $('#liveChip').classList.add('on');
-      $('#liveText').textContent = '监测中 · 本地';
+      $('#liveText').textContent = '监测中';
       $('#videoPlaceholder').style.display = 'none';
-      $('#camBadge').style.display = 'block';
+      $('#camBadge').style.display = 'flex';
       $('#calibrateBtn').disabled = false;
       $('#captureBtn').disabled = false;
-      $('#monitorTip').textContent = d.baseline ? '已加载你的坐姿基准，可直接开始。想重新校准随时点按钮。' : '建议先点「校准标准坐姿」，坐端正看着屏幕，3 秒完成。';
+      $('#monitorTip').textContent = d.baseline
+        ? '已加载你的坐姿基准，可以直接开始。想重新校准随时点按钮。'
+        : '建议先点「校准坐姿」，坐端正看着屏幕，几秒完成。';
+      api.trayStatus('监测中').catch(() => {});
       toast('监测已开始，画面只在本机处理', 'ok');
       await refreshRecent();
+      renderTimeline();
     } catch (err) {
       toast(err.message, 'err');
     } finally {
@@ -138,16 +251,15 @@ export function createMonitorPage() {
   async function doCalibrate() {
     const btn = $('#calibrateBtn');
     btn.disabled = true;
-    const original = btn.textContent;
     try {
-      await d.calibrate((p) => { btn.textContent = `校准中 ${Math.round(p * 100)}%`; });
-      $('#monitorTip').textContent = '校准完成！基准已保存到本机，识别会更贴合你。';
-      toast('标准坐姿已校准 ✓', 'ok');
+      await d.calibrate((p) => { btn.innerHTML = btnHtml('target', `校准中 ${Math.round(p * 100)}%`); });
+      $('#monitorTip').textContent = '校准完成，基准已保存到本机。';
+      toast('标准坐姿已校准', 'ok');
       renderSignals({ features: d.lastFeatures });
     } catch (err) {
       toast(err.message, 'err');
     } finally {
-      btn.textContent = original;
+      btn.innerHTML = btnHtml('target', '校准坐姿');
       btn.disabled = false;
     }
   }
@@ -172,9 +284,14 @@ export function createMonitorPage() {
   return {
     bind,
     get captureWith() { return captureWith; },
+    toggle: toggleMonitor,
+    renderFocus,
     onShow() {
       refreshMetrics();
       refreshRecent();
+      renderTimeline();
+      renderFocus(appState.focus.snapshot());
+      renderSignals({ features: appState.detector.lastFeatures });
       setStatus(appState.running ? appState.detector.lastState : 'normal', appState.detector.lastConfidence || 0);
     },
     onFrame(frame) {
@@ -189,6 +306,11 @@ export function createMonitorPage() {
       if (frame.state !== lastState) {
         lastState = frame.state;
         refreshRecent();
+        api.trayStatus(`监测中 · ${STATES[frame.state]?.label || ''}`).catch(() => {});
+      }
+      if (now - lastTimeline > 5000) {
+        lastTimeline = now;
+        renderTimeline();
       }
     }
   };

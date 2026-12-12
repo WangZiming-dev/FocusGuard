@@ -5,6 +5,7 @@ export const appState = {
   settings: null,
   detector: null,
   alerts: null,
+  focus: null,
   running: false,
   records: [],
   lastFrame: null,

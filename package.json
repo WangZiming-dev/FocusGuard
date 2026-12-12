@@ -1,7 +1,7 @@
 {
   "name": "focusguard",
   "productName": "端坐小管家 FocusGuard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "纯本地运行的坐姿与专注状态监测桌面应用：实时检测、提醒、本地训练与模型管理",
   "main": "src/main/index.js",
   "author": "小码同学 💻",
@@ -67,6 +67,10 @@
       {
         "from": "assets/wasm",
         "to": "fg-assets/wasm"
+      },
+      {
+        "from": "build/icon-64.png",
+        "to": "fg-assets/tray.png"
       }
     ],
     "asar": true,

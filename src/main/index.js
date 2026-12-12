@@ -1,8 +1,10 @@
 /** Electron 主进程：窗口、协议、IPC、通知、弹窗、托盘 */
-const { app, BrowserWindow, ipcMain, protocol, Notification, screen, shell, systemPreferences, Menu, Tray, nativeImage } = require('electron');
+const {
+  app, BrowserWindow, ipcMain, protocol, Notification, screen, shell,
+  systemPreferences, Menu, Tray, nativeImage, nativeTheme
+} = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { pathToFileURL } = require('url');
 const P = require('./persistence');
 const { STATES } = require('./constants');
 
@@ -12,6 +14,7 @@ const ASSETS_DIR = app.isPackaged
   : path.join(__dirname, '..', '..', 'assets');
 
 const isDev = process.argv.includes('--dev');
+const isMac = process.platform === 'darwin';
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'focusguard', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true, allowServiceWorkers: false } }
@@ -68,8 +71,11 @@ function createWindow() {
     minWidth: 1020,
     minHeight: 680,
     title: '端坐小管家 FocusGuard',
-    frame: false,
-    backgroundColor: '#f6f8fb',
+    // macOS 用系统原生红绿灯（hiddenInset），其他平台保留自绘窗口按钮
+    frame: isMac,
+    titleBarStyle: isMac ? 'hiddenInset' : 'default',
+    trafficLightPosition: isMac ? { x: 19, y: 21 } : undefined,
+    backgroundColor: '#F4F3EF',
     show: !P.getSettings().general.startMinimized,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
@@ -79,7 +85,8 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadURL('focusguard://local/index.html');
+  const pageArg = (process.argv.find((a) => a.startsWith('--page=')) || '').slice(7);
+  mainWindow.loadURL('focusguard://local/index.html' + (pageArg ? '#' + pageArg : ''));
   if (isDev) mainWindow.webContents.openDevTools({ mode: 'detach' });
 
   mainWindow.on('close', (e) => {
@@ -91,50 +98,75 @@ function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
-/* ---------- 提醒弹窗 ---------- */
-function showPopup(stateKey, message) {
+/* ---------- 提醒弹窗（无边框圆角卡片） ---------- */
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function popupHtml({ title, message, color }) {
+  const dark = nativeTheme.shouldUseDarkColors;
+  const bg = dark ? 'rgba(30,31,34,.97)' : 'rgba(255,255,255,.98)';
+  const ink = dark ? '#F2F3F5' : '#16181D';
+  const sub = dark ? '#B4B9C2' : '#4E545E';
+  const line = dark ? 'rgba(255,255,255,.12)' : 'rgba(22,24,29,.10)';
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100vh;background:transparent;overflow:hidden;
+      font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+    .card{position:relative;height:100vh;border-radius:14px;background:${bg};border:1px solid ${line};
+      display:flex;align-items:center;gap:14px;padding:18px 20px}
+    .dot{width:10px;height:10px;border-radius:50%;background:${color};box-shadow:0 0 0 4px ${color}26;flex:none}
+    h3{margin:0 0 5px;font-size:15px;font-weight:600;color:${ink};letter-spacing:.2px}
+    p{margin:0;font-size:12.5px;color:${sub};line-height:1.55}
+    .brand{position:absolute;right:16px;top:12px;font-size:10.5px;color:${sub};opacity:.65}
+  </style></head><body><div class="card"><span class="dot"></span>
+    <div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(message)}</p></div>
+    <span class="brand">端坐小管家</span></div></body></html>`;
+}
+
+function showPopup(stateKey, message, opts = {}) {
   const info = STATES[stateKey] || STATES.distracted;
+  const title = opts.title || `${info.label} · 该调整了`;
+  const color = opts.color || info.color;
+  const seconds = Math.max(2, Math.min(60, Number(opts.seconds) || 6));
+  const W = 384, H = 124;
+
   if (!popupWindow || popupWindow.isDestroyed()) {
     popupWindow = new BrowserWindow({
-      width: 380,
-      height: 132,
-      frameless: false,
+      width: W,
+      height: H,
+      frame: false,
+      transparent: true,
+      backgroundColor: '#00000000',
       resizable: false,
       alwaysOnTop: true,
       skipTaskbar: true,
-      transparent: false,
+      hasShadow: true,
       webPreferences: { nodeIntegration: false, contextIsolation: true }
     });
     popupWindow.setMenu(null);
+    popupWindow.on('closed', () => { popupWindow = null; });
   }
   const display = screen.getPrimaryDisplay().workArea;
   popupWindow.setBounds({
-    x: display.x + display.width - 400,
-    y: display.y + display.height - 160,
-    width: 380,
-    height: 132
+    x: display.x + display.width - W - 20,
+    y: display.y + display.height - H - 20,
+    width: W,
+    height: H
   });
-  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-    *{box-sizing:border-box}body{margin:0;height:100vh;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-    background:#fff;border-left:6px solid ${info.color};display:flex;align-items:center;padding:18px 20px}
-    .ic{width:46px;height:46px;border-radius:14px;background:${info.color}18;color:${info.color};font-size:26px;
-    display:flex;align-items:center;justify-content:center;margin-right:14px;flex:none}
-    h3{margin:0 0 6px;font-size:17px;color:#111827}p{margin:0;font-size:13px;color:#6b7280;line-height:1.5}
-    .t{position:absolute;right:14px;top:12px;color:#9ca3af;font-size:11px}
-  </style></head><body><div class="ic">${info.icon}</div><div><h3>${info.label} · 该调整啦</h3><p>${message}</p></div>
-  <span class="t">端坐小管家</span></body></html>`;
-  popupWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  popupWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(popupHtml({ title, message, color })));
   popupWindow.showInactive();
   if (popupWindow._timer) clearTimeout(popupWindow._timer);
   popupWindow._timer = setTimeout(() => {
     if (popupWindow && !popupWindow.isDestroyed()) popupWindow.hide();
-  }, 6000);
+  }, seconds * 1000);
+  return true;
 }
 
-function sendNotification(stateKey, message) {
+function sendNotification(stateKey, message, opts = {}) {
   if (!Notification.isSupported()) return false;
   const info = STATES[stateKey] || STATES.distracted;
-  new Notification({ title: `端坐小管家 · ${info.label}`, body: message, silent: true }).show();
+  new Notification({ title: opts.title || `端坐小管家 · ${info.label}`, body: message, silent: true }).show();
   return true;
 }
 
@@ -152,10 +184,8 @@ function registerIpc() {
   h('app:paths', () => P.DIRS);
   h('app:openPath', (p) => shell.openPath(p));
   h('app:version', () => app.getVersion());
-  h('app:assetUrl', (name) => {
-    const file = path.join(ASSETS_DIR, name);
-    return file;
-  });
+  h('app:assetUrl', (name) => path.join(ASSETS_DIR, name));
+  h('app:trayStatus', (text) => { updateTray(String(text || '')); return true; });
 
   h('system:cameraStatus', () =>
     process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('camera') : 'granted');
@@ -186,8 +216,8 @@ function registerIpc() {
   h('record:snapshotUrl', (rel) => P.snapshotUrl(rel));
   h('record:export', () => P.exportCsv());
 
-  h('alert:popup', (stateKey, message) => { showPopup(stateKey, message); return true; });
-  h('alert:notification', (stateKey, message) => sendNotification(stateKey, message));
+  h('alert:popup', (stateKey, message, opts) => showPopup(stateKey, message, opts || {}));
+  h('alert:notification', (stateKey, message, opts) => sendNotification(stateKey, message, opts || {}));
 
   ipcMain.on('window:control', (_e, action) => {
     if (!mainWindow) return;
@@ -197,15 +227,31 @@ function registerIpc() {
   });
 }
 
+/* ---------- 托盘 ---------- */
+function trayIconPath() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'fg-assets', 'tray.png')
+    : path.join(__dirname, '..', '..', 'build', 'icon-64.png');
+}
+
+function updateTray(status) {
+  if (!tray || tray.isDestroyed()) return;
+  tray.setToolTip(status ? `端坐小管家 · ${status}` : '端坐小管家 FocusGuard');
+  const items = [];
+  if (status) items.push({ label: status, enabled: false });
+  items.push({ label: '打开主窗口', click: () => mainWindow && mainWindow.show() });
+  items.push({ type: 'separator' });
+  items.push({ label: '退出', click: () => { app.isQuitting = true; app.quit(); } });
+  tray.setContextMenu(Menu.buildFromTemplate(items));
+}
+
 function createTray() {
   try {
-    const icon = nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAXUlEQVR42mNkYPhfz0AEYBxVSF+FABJADveWkH6oPGMwhgFNGFAfX6p4wDgCwzYQWY0QxvBqDJgGmNwM2M4ZQ1w1gGx3WZjA0MTAwMDAwAAB2DAP/6m0kSDOOAAAAAElFTkSuQmCC');
-    tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
-    tray.setToolTip('端坐小管家 FocusGuard');
-    tray.setContextMenu(Menu.buildFromTemplate([
-      { label: '打开主窗口', click: () => mainWindow && mainWindow.show() },
-      { label: '退出', click: () => { app.isQuitting = true; app.quit(); } }
-    ]));
+    let img = nativeImage.createFromPath(trayIconPath());
+    if (img.isEmpty()) img = nativeImage.createEmpty();
+    else img = img.resize({ width: 18, height: 18 });
+    tray = new Tray(img);
+    updateTray('');
     tray.on('click', () => mainWindow && (mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show()));
   } catch { /* 托盘失败不影响主功能 */ }
 }
@@ -223,4 +269,4 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => { app.isQuitting = true; });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('window-all-closed', () => { if (!isMac) app.quit(); });

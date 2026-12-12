@@ -4,7 +4,7 @@ import { STATES } from './constants.js';
 import { clamp } from './utils.js';
 
 let audioCtx = null;
-function playSound(type = 'chime') {
+export function playSound(type = 'chime') {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const now = audioCtx.currentTime;
@@ -40,6 +40,15 @@ export class AlertManager {
   snooze(minutes) {
     this.snoozeUntil = Date.now() + minutes * 60000;
     this.onUi({ type: 'ok', message: `已稍后提醒 ${minutes} 分钟` });
+  }
+
+  /** 非姿态类的系统提醒（专注完成、护眼休息） */
+  notifyCustom({ title, message, color = '#0E7C5A', seconds = 8 }) {
+    const cfg = this.settings.alerts || {};
+    if (cfg.sound) playSound(cfg.soundType);
+    if (cfg.popup) api.popup('normal', message, { title, color, seconds }).catch(() => {});
+    if (cfg.notification) api.notification('normal', message, { title }).catch(() => {});
+    this.onUi({ message: `${title} · ${message}`, type: 'ok' });
   }
 
   async handle(state, confidence = 0.7, snapshotDataUrl = '') {
