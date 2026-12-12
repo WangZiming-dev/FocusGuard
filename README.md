@@ -65,9 +65,9 @@ npm start
 
 不想装 Node，直接去 [Releases](../../releases) 下载打包好的版本：
 
-- **macOS Apple 芯片（M1/M2/M3/M4/M5）**：`*-arm64-mac.zip` 或 dmg
-- **macOS Intel**：手动打包
-- **Windows**：手动打包
+- **macOS Apple 芯片（M1/M2/M3/M4/M5）**：`*-arm64.dmg`（推荐），或 `*-arm64-mac.zip`
+- **macOS Intel**：`*-x64.dmg`（推荐），或 `*-x64-mac.zip`
+- **Windows**：`.exe` 安装包
 
 macOS 首次打开提示「来自身份不明的开发者」时，**右键图标 → 打开 → 再点打开**。项目没有购买 Apple 开发者签名。
 

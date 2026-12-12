@@ -74,6 +74,28 @@
       }
     ],
     "asar": true,
+    "dmg": {
+      "background": "build/dmg-background.png",
+      "iconSize": 96,
+      "window": {
+        "x": 80,
+        "y": 60,
+        "width": 780,
+        "height": 520
+      },
+      "contents": [
+        {
+          "x": 198,
+          "y": 226
+        },
+        {
+          "x": 582,
+          "y": 226,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
     "mac": {
       "category": "public.app-category.education",
       "icon": "build/icon.icns",
